@@ -1,0 +1,22 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mysql-allow-app
+  namespace: webapp-stack
+spec:
+  podSelector:
+    matchLabels:
+      app: mysql                # applies to mysql-write and mysql-read
+  policyTypes:
+    - Ingress                   # everything incoming is blocked except the rules below
+  ingress:
+    - from:                     # two items under one "from" = OR
+        - podSelector:
+            matchLabels:
+              app: webapp-api   # the app
+        - podSelector:
+            matchLabels:
+              app: mysql        # the read servers replicating from the write server
+      ports:
+        - protocol: TCP
+          port: 3306

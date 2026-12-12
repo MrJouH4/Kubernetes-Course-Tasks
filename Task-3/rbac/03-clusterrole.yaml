@@ -1,0 +1,9 @@
+# PersistentVolumes have no namespace, so a Role can't cover them: use a ClusterRole
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: pv-manager
+rules:
+  - apiGroups: [""]
+    resources: ["persistentvolumes"]
+    verbs: ["*"]

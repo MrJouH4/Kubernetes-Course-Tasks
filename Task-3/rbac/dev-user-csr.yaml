@@ -1,0 +1,12 @@
+# Replace <BASE64_OF_dev-user.csr> with the one-line base64 of dev-user.csr
+# (create-dev-user.sh does this for you)
+apiVersion: certificates.k8s.io/v1
+kind: CertificateSigningRequest
+metadata:
+  name: dev-user
+spec:
+  request: <BASE64_OF_dev-user.csr>
+  signerName: kubernetes.io/kube-apiserver-client
+  expirationSeconds: 31536000     # 1 year
+  usages:
+    - client auth

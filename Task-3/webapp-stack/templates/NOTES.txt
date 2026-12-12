@@ -1,0 +1,15 @@
+Release "{{ .Release.Name }}" is installed in namespace "{{ .Release.Namespace }}".
+
+  App:          webapp-api  x{{ .Values.app.replicaCount }}  ({{ .Values.app.image.repository }}:{{ .Values.app.image.tag }})
+  MySQL write:  mysql-write x{{ .Values.mysql.write.replicaCount }}  ({{ .Values.mysql.write.image.repository }}:{{ .Values.mysql.write.image.tag }})
+  MySQL read:   mysql-read  x{{ .Values.mysql.read.replicaCount }}  ({{ .Values.mysql.read.image.repository }}:{{ .Values.mysql.read.image.tag }})
+
+Watch the Pods start (a read replica may restart once while mysql-write gets ready):
+  kubectl get pods -n {{ .Release.Namespace }} -w
+
+Check replication:
+  kubectl logs deploy/mysql-read -n {{ .Release.Namespace }}
+
+Open the app (second terminal, admin context):
+  kubectl --context minikube port-forward -n ingress-nginx svc/ingress-nginx-controller 8080:80
+  curl http://localhost:8080/api/info

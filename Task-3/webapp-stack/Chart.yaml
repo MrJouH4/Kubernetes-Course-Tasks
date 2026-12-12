@@ -1,0 +1,6 @@
+apiVersion: v2
+name: webapp-stack
+description: FastAPI guestbook with a MySQL write server, MySQL read replicas, RBAC-friendly install and a NetworkPolicy
+type: application
+version: 0.1.0
+appVersion: "task3"
