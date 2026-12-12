@@ -155,6 +155,8 @@ kubectl --context minikube port-forward -n ingress-nginx svc/ingress-nginx-contr
 
 Run as `dev-user` unless marked **admin**. On PowerShell use `curl.exe`.
 
+> 💡 **Windows PowerShell 5.1** drops `"` quotes nested inside `'...'` when it calls `kubectl`/`curl.exe`, so MySQL gets broken SQL (`ERROR 1064`) and the API gets broken JSON. Write the inner quotes as `\"`, e.g. check 9: `kubectl exec -n webapp-stack deploy/mysql-read -- sh -c 'mysql -uroot -p\"$MYSQL_ROOT_PASSWORD\" -e \"CREATE DATABASE test\"'` and check 12: `-d '{\"author\":\"student\",\"content\":\"hello\"}'`. The screenshots below were taken this way.
+
 | # | Check | Command | Expected | Screenshot |
 |---|-------|---------|----------|------------|
 | 1 | Identity | `kubectl auth whoami` | `dev-user`, group `webapp-devs` | `01-whoami.png` |
