@@ -68,10 +68,13 @@ kubectl delete -n webapp-stack ingress/webapp-ingress \
   deploy/webapp-api deploy/mysql svc/webapp-api svc/mysql \
   configmap/webapp-config secret/mysql-secret pvc/mysql-pvc
 kubectl delete pv mysql-pv
-minikube ssh -n minikube-m02 -- sudo rm -rf /data/webapp-mysql
+MSYS_NO_PATHCONV=1 minikube ssh -n minikube-m02 -- sudo rm -rf /data/webapp-mysql
+MSYS_NO_PATHCONV=1 minikube ssh -n minikube-m02 -- ls -la /data      # must be empty
 ```
 
 Helm can't take over objects it didn't create, and the write server must start with an empty data folder, so the Task 2 objects go away. The namespace stays.
+
+> ⚠️ **Git Bash on Windows:** without `MSYS_NO_PATHCONV=1`, Git Bash turns `/data/webapp-mysql` into `C:/Program Files/Git/data/webapp-mysql` before minikube sees it, so `rm -rf` silently deletes nothing. MySQL then starts on the old Task 2 files and crashes with `data files are corrupt`. Always check with `ls` that the folder is gone.
 
 ### 2. Build and load the `task3` images
 
@@ -160,7 +163,7 @@ Run as `dev-user` unless marked **admin**. On PowerShell use `curl.exe`.
 | 4 | Release | `helm list -n webapp-stack` | `webapp`, `deployed` | `04-helm-list.png` |
 | 5 | Objects | `kubectl get deploy,svc,pvc,secret,configmap,ingress,networkpolicy -n webapp-stack` | 3 Deployments, 3 Services, PVC, Secret, ConfigMap, Ingress, NetworkPolicy | `05-objects.png` |
 | 6 | Replicas & images | `kubectl get deploy -n webapp-stack -o wide` | `2/2`, `1/1`, `2/2`, tag `task3` | `06-deploy-wide.png` |
-| 7 | Folders (**admin**) | `minikube ssh -n minikube-m02 -- ls /data/webapp-mysql /data/webapp-mysql/read` | `read write`, one folder per read Pod | `07-folders.png` |
+| 7 | Folders (**admin**) | `MSYS_NO_PATHCONV=1 minikube ssh -n minikube-m02 -- ls /data/webapp-mysql /data/webapp-mysql/read` | `read write`, one folder per read Pod | `07-folders.png` |
 | 8 | Replication | `kubectl exec -n webapp-stack deploy/mysql-read -- sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "SHOW REPLICA STATUS\G"'` | `Replica_IO_Running: Yes`, `Replica_SQL_Running: Yes` | `08-replica-status.png` |
 | 9 | Read-only replica | `kubectl exec -n webapp-stack deploy/mysql-read -- sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE test"'` | `ERROR 1290 ... --super-read-only` | `09-read-only.png` |
 | 10 | App config | `kubectl exec -n webapp-stack deploy/webapp-api -- env` | `MYSQL_WRITE_HOST`, `MYSQL_READ_HOST`, no `MYSQL_HOST` | `10-app-env.png` |
@@ -169,6 +172,17 @@ Run as `dev-user` unless marked **admin**. On PowerShell use `curl.exe`.
 | 13 | App reaches MySQL | `kubectl exec -n webapp-stack deploy/webapp-api -- python -c "import socket; socket.create_connection(('mysql-write', 3306), 3); print('connected')"` | `connected` | `13-app-connects.png` |
 | 14 | Others blocked | `kubectl run nettest -n webapp-stack --rm -it --restart=Never --image=busybox:1.36 -- nc -zv -w 3 mysql-write 3306` | timeout | `14-blocked.png` |
 | 15 | Helm values | `helm upgrade webapp ./webapp-stack -n webapp-stack --set app.replicaCount=3` then `kubectl get deploy webapp-api -n webapp-stack` | `3/3` (undo: `helm rollback webapp 1 -n webapp-stack`) | `15-helm-upgrade.png` |
+
+✅ **All 15 checks passed** on minikube v1.37 (3 nodes, Calico) with Helm v4.3. The full terminal output of the run is saved in [verification-output.txt](verification-output.txt).
+
+### 🐛 Problems Hit During the Run (and the Fixes)
+
+| Symptom | Cause | Fix |
+|---------|-------|-----|
+| `kubectl auth whoami` asked for a username | The script saved the certificate before the cluster signed it, so `dev-user.crt` was empty | `create-dev-user.sh` now waits until `.status.certificate` is filled in |
+| MySQL crash loop: `data files are corrupt` | Git Bash turned `/data/webapp-mysql` into a Windows path, so `rm -rf` deleted nothing and MySQL reused broken old files | `MSYS_NO_PATHCONV=1` before `minikube ssh` (see Step 1) |
+| MySQL killed during its first start | Creating the data files took ~6 min with 3 servers on one node; the liveness probe (60s) killed MySQL halfway, which corrupts the folder | `startupProbe` with up to 20 min for the first start; liveness only begins after it passes |
+| `01-setup.sh: mysql_note: command not found` | The MySQL entrypoint *sources* init scripts only if they are not executable. Docker builds from Windows mark every file executable, so the script ran in its own shell | `COPY --chmod=0644` in `mysql/Dockerfile` |
 
 ### 📸 Screenshots
 

@@ -17,5 +17,8 @@ COPY conf/replication.cnf /etc/mysql/conf.d/replication.cnf
 # Tables and default data used by the app
 COPY schema/schema.sql /opt/webapp/schema.sql
 
-# Runs once, on the first start with an empty data directory
-COPY initdb/01-setup.sh /docker-entrypoint-initdb.d/01-setup.sh
+# Runs once, on the first start with an empty data directory.
+# --chmod=0644: the entrypoint must *source* this script (to get docker_process_sql
+# and mysql_note). It only does that for files that are NOT executable, and builds
+# from Windows mark every file executable.
+COPY --chmod=0644 initdb/01-setup.sh /docker-entrypoint-initdb.d/01-setup.sh

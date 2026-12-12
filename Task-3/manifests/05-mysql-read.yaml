@@ -54,16 +54,26 @@ spec:
             - name: mysql-storage
               mountPath: /var/lib/mysql
               subPathExpr: read/$(POD_NAME)   # one data folder per read Pod
+          # The first start (creating the data folder) can take minutes when 3 MySQL
+          # servers initialize on one node. The startupProbe holds off the liveness
+          # probe until MySQL answers, so it is not killed halfway through setup.
+          startupProbe:
+            exec:
+              command: ["mysqladmin", "ping", "-h", "127.0.0.1"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 120       # up to 20 minutes (first start is slow on laptops)
           readinessProbe:
             exec:
               command: ["mysqladmin", "ping", "-h", "127.0.0.1"]
-            initialDelaySeconds: 15
             periodSeconds: 10
+            timeoutSeconds: 5
           livenessProbe:
             exec:
               command: ["mysqladmin", "ping", "-h", "127.0.0.1"]
-            initialDelaySeconds: 60
             periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
       volumes:
         - name: mysql-storage
           persistentVolumeClaim:

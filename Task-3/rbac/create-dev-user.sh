@@ -16,8 +16,15 @@ kubectl delete csr dev-user --ignore-not-found
 CSR_B64=$(base64 < dev-user.csr | tr -d '\n')
 sed "s|<BASE64_OF_dev-user.csr>|${CSR_B64}|" dev-user-csr.yaml | kubectl apply -f -
 kubectl certificate approve dev-user
-sleep 2
-kubectl get csr dev-user -o jsonpath='{.status.certificate}' | base64 -d > dev-user.crt
+# The signer needs a few seconds: wait until .status.certificate is filled in
+CERT=""
+for _ in $(seq 1 60); do
+  CERT=$(kubectl get csr dev-user -o jsonpath='{.status.certificate}')
+  [ -n "$CERT" ] && break
+  sleep 2
+done
+[ -n "$CERT" ] || { echo "CSR dev-user was not signed in time" >&2; exit 1; }
+echo "$CERT" | base64 -d > dev-user.crt
 kubectl get csr dev-user
 
 # 3. Rights: Role + RoleBinding in webapp-stack, ClusterRole + ClusterRoleBinding for PVs
